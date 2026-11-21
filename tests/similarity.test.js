@@ -8,6 +8,7 @@ import {
   moodAlignment,
   neighborFit,
   fitPercent,
+  isScorableItem,
 } from '../js/engine/similarity.js';
 import { defaultProfile, profileVector, attrIds, standouts } from '../js/engine/profile.js';
 import { CATALOG } from '../js/data/catalog.js';
@@ -130,4 +131,47 @@ test('neighbor archetypes produce valid scores for a neutral profile', () => {
     const { score } = neighborFit(profile, neighbor.profile);
     assert.ok(score >= 0 && score <= 1, `neighbor score out of range for ${neighbor.id}: ${score}`);
   }
+});
+
+test('an unknown domain scores 0 with no gaps instead of throwing', () => {
+  const result = domainFit(defaultProfile(), { domain: 'nope', attrs: {} });
+  assert.equal(result.score, 0);
+  assert.equal(result.gaps.length, 0);
+  assert.equal(explainDomainFit(defaultProfile(), { domain: 'nope', attrs: {} }).stretch, null);
+});
+
+test('an item missing attributes scores 0 rather than NaN', () => {
+  const result = domainFit(defaultProfile(), { domain: 'music', attrs: { energy: 50 } });
+  assert.equal(result.score, 0);
+  assert.ok(Number.isFinite(result.score));
+});
+
+test('out of band attribute values clamp into the 0 to 100 band', () => {
+  const high = domainFit(defaultProfile(), { domain: 'music', attrs: { energy: 250, warmth: 250, edge: 250, obscurity: 250 } });
+  assert.ok(Number.isFinite(high.score));
+  assert.ok(high.score >= 0 && high.score <= 1);
+  const maxItem = { domain: 'music', attrs: { energy: 100, warmth: 100, edge: 100, obscurity: 100 } };
+  assert.equal(high.score, domainFit(defaultProfile(), maxItem).score);
+});
+
+test('moodAlignment skips missing attributes and clamps out of band ones', () => {
+  assert.equal(moodAlignment({ domain: 'music', attrs: {} }, { 'music.energy': 1 }), 0.5);
+  const clamped = moodAlignment({ domain: 'music', attrs: { energy: 250 } }, { 'music.energy': 1 });
+  assert.ok(clamped >= 0 && clamped <= 1);
+  assert.equal(clamped, 1);
+});
+
+test('a malformed neighbor profile scores 0 with no shared or divergent rows', () => {
+  const result = neighborFit(defaultProfile(), { music: {} });
+  assert.equal(result.score, 0);
+  assert.equal(result.divergent, null);
+  assert.equal(result.shared.length, 0);
+});
+
+test('isScorableItem accepts catalog rows and rejects malformed ones', () => {
+  for (const item of CATALOG) assert.ok(isScorableItem(item), `catalog row ${item.id} should be scorable`);
+  assert.equal(isScorableItem({ domain: 'nope', attrs: {}, cost: 0 }), false);
+  assert.equal(isScorableItem({ domain: 'music', attrs: { energy: 50 }, cost: 0 }), false);
+  assert.equal(isScorableItem({ domain: 'music', attrs: { energy: 50, warmth: 50, edge: 50, obscurity: 50 }, cost: 'abc' }), false);
+  assert.equal(isScorableItem({ domain: 'music', attrs: { energy: 50, warmth: 50, edge: 50, obscurity: 50 }, cost: '5' }), true);
 });

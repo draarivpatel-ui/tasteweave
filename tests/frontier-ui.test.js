@@ -81,6 +81,16 @@ test('frontier view: an empty plan list only paints the background', () => {
   assert.equal(calls.filter((c) => c[0] === 'fillRect').length, 1);
 });
 
+test('frontier view: an empty frontier beside real plans skips the frontier line', () => {
+  const { ctx, calls } = recorder();
+  const out = drawFrontier(ctx, 300, 200, {
+    plans: [{ ids: ['a'], cost: 4, fit: 0.5 }],
+    frontier: [],
+    budget: 10,
+  });
+  assert.equal(out.dots, 1);
+});
+
 test('frontier summary: reports the gain over slot shares, or says they match', () => {
   const at40 = frontierSummary(chartData(40).cmp);
   assert.match(at40, /^Exact optimum under \$40: mean fit 88 for \$30, 3 points above the slot-share plan \(85 for \$0\)\./);
@@ -88,10 +98,25 @@ test('frontier summary: reports the gain over slot shares, or says they match', 
   assert.match(frontierSummary(chartData(0).cmp), /The slot-share plan already matches it\./);
 });
 
+test('frontier summary: a lower-scoring optimum is reported honestly', () => {
+  const fake = {
+    budget: 40,
+    greedy: { meanFit: 0.7, cost: 12 },
+    optimal: { meanFit: 0.6, cost: 18 },
+    plans: [{ ids: ['a'], cost: 4, fit: 0.5 }],
+    frontier: [],
+  };
+  const text = frontierSummary(fake);
+  assert.match(text, /mean fit 60 for \$18\./);
+  assert.match(text, /slot-share plan scores 10 points higher on mean fit \(70 for \$12\)/);
+  assert.ok(!/already matches/.test(text), 'a worse mean fit is never called a match');
+});
+
 test('page: the planner offers both strategies, a P shortcut on the button, and the frontier figure', () => {
   assert.match(html, /name="plan-strategy" value="greedy" checked/);
   assert.match(html, /name="plan-strategy" value="optimal"/);
-  assert.match(html, /Plan My Afternoon <kbd>P<\/kbd>/);
+  assert.match(html, /Plan My Afternoon <kbd id="planKeyHint">P<\/kbd>/);
+  assert.match(html, /<input type="checkbox" id="shortcutToggle" checked>/);
   assert.match(html, /<canvas id="frontierCanvas" role="img" aria-label="[^"]{60,}"/);
   assert.match(html, /id="frontierSummary"[^>]*aria-live="polite"/);
 });
@@ -120,7 +145,7 @@ test('app: shortcuts skip modified keys and text fields, P plans and O switches 
 test('app: O toggles the selected strategy after a manual radio change, even before planning', () => {
   const match = app.match(/document\.addEventListener\('keydown', (\(event\) => \{[\s\S]*?\n  \})\);/);
   assert.ok(match, 'the wired keydown handler exists');
-  const state = { strategy: 'greedy' };
+  const state = { strategy: 'greedy', shortcuts: true };
   let selected = 'greedy';
   const radios = ['greedy', 'optimal'].map((value) => ({
     value,
@@ -170,6 +195,14 @@ test('app: O toggles the selected strategy after a manual radio change, even bef
     assert.equal(press('o', undefined, { [modifier]: true }).defaultPrevented, false);
   }
   assert.equal(planned.length, 3, 'ignored keys never trigger the planner');
+
+  state.shortcuts = false;
+  assert.equal(press('p').defaultPrevented, false, 'the shortcuts toggle turns the keys off');
+  assert.equal(press('o').defaultPrevented, false);
+  assert.equal(planned.length, 3, 'disabled shortcuts never trigger the planner');
+  state.shortcuts = true;
+  assert.equal(press('p').defaultPrevented, true, 're-enabled shortcuts work again');
+  assert.equal(planned.length, 4);
 });
 
 test('css: new components are styled and the chart keeps a usable height on phones', () => {

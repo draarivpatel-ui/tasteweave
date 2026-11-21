@@ -14,8 +14,8 @@ import {
   domainAssertiveness,
 } from './js/engine/profile.js';
 import { MOODS } from './js/engine/moods.js';
-import { domainFit, domainGaps, explainDomainFit, neighborFit, fitPercent } from './js/engine/similarity.js';
-import { planItinerary, SLOTS } from './js/engine/itinerary.js';
+import { domainFit, domainGaps, explainDomainFit, neighborFit, fitPercent, isScorableItem } from './js/engine/similarity.js';
+import { planItinerary, SLOTS, itemCost } from './js/engine/itinerary.js';
 import { optimizeItinerary, comparePlanners } from './js/engine/optimizer.js';
 import { drawFrontier, frontierSummary } from './js/ui/frontier-view.js';
 import { CATALOG } from './js/data/catalog.js';
@@ -39,6 +39,7 @@ const state = {
   budget: 40,
   filter: 'all',
   strategy: 'greedy',
+  shortcuts: true,
 };
 
 let refreshQueued = false;
@@ -125,7 +126,8 @@ function saveProfile() {
 /* Helpers */
 
 function costLabel(cost) {
-  return cost === 0 ? 'Free' : `$${cost}`;
+  const n = Math.max(0, Math.round(Number(cost) || 0));
+  return n === 0 ? 'Free' : `$${n}`;
 }
 
 function isNeutral(profile) {
@@ -657,7 +659,9 @@ function renderSignatureSummary() {
   const top = standouts(state.profile, 3)
     .map((s) => `${s.lean} ${s.label} (${s.value})`)
     .join(', ');
-  target.textContent = `Loudest right now: ${top}. Most distinctive domain: ${domainAssertiveness(state.profile)[0].label}.`;
+  const byDomain = domainAssertiveness(state.profile);
+  const tied = byDomain[0].mean === byDomain[byDomain.length - 1].mean;
+  target.textContent = `Loudest right now: ${top}. ${tied ? 'Every domain is equally distinctive.' : `Most distinctive domain: ${byDomain[0].label}.`}`;
 }
 
 function renderInterpretation() {
@@ -668,8 +672,12 @@ function renderInterpretation() {
   }
   const rows = standouts(state.profile, 2);
   const byDomain = domainAssertiveness(state.profile);
+  const tied = byDomain[0].mean === byDomain[byDomain.length - 1].mean;
+  const domainText = tied
+    ? 'Your five domains are equally distinctive.'
+    : `${byDomain[0].label} is your most distinctive domain and ${byDomain[byDomain.length - 1].label} your quietest.`;
   const leads = rows.map((s) => `you lean ${s.lean} on ${s.label} (${s.value})`).join(' and ');
-  target.textContent = `Across the twenty sliders, ${leads}. ${byDomain[0].label} is your most distinctive domain and ${byDomain[byDomain.length - 1].label} your quietest. Both drawings update the moment a slider moves.`;
+  target.textContent = `Across the twenty sliders, ${leads}. ${domainText} Both drawings update the moment a slider moves.`;
 }
 
 /* Discovery feed: catalog entries with their numbers and their math */
@@ -720,7 +728,7 @@ function feedCard(item, fit) {
 
 function renderFeed() {
   const grid = $('#feedGrid');
-  const scored = CATALOG.map((item) => ({ item, fit: domainFit(state.profile, item) }));
+  const scored = CATALOG.filter(isScorableItem).map((item) => ({ item, fit: domainFit(state.profile, item) }));
   scored.sort((a, b) => b.fit.score - a.fit.score);
   const shown = state.filter === 'all' ? scored.slice(0, 12) : scored.filter((x) => x.item.domain === state.filter);
   grid.replaceChildren(...shown.map(({ item, fit }) => feedCard(item, fit)));
@@ -742,11 +750,13 @@ function neighborRow(neighbor, fit) {
         </li>`
     )
     .join('');
-  const divergent = `
+  const divergent = fit.divergent
+    ? `
     <li class="gap-row gap-stretch">
       <span class="gap-attr">Most Different</span>
       <span class="gap-nums">${fit.divergent.label}, You ${fit.divergent.you}, Them ${fit.divergent.them}</span>
-    </li>`;
+    </li>`
+    : '';
   row.innerHTML = `
     <div class="neighbor-id">
       <h3>${neighbor.name}</h3>
@@ -766,7 +776,8 @@ function neighborRow(neighbor, fit) {
 
 function renderNeighbors() {
   const grid = $('#neighborGrid');
-  const scored = NEIGHBORS.map((neighbor) => ({ neighbor, fit: neighborFit(state.profile, neighbor.profile) }));
+  const scored = NEIGHBORS.filter((neighbor) => isValidProfile(neighbor.profile))
+    .map((neighbor) => ({ neighbor, fit: neighborFit(state.profile, neighbor.profile) }));
   scored.sort((a, b) => b.fit.score - a.fit.score);
   grid.replaceChildren(...scored.slice(0, 4).map(({ neighbor, fit }) => neighborRow(neighbor, fit)));
 }
@@ -794,7 +805,7 @@ function pickCard(pick) {
     </div>
     <h3>${pick.item.title}</h3>
     <p class="card-creator">${pick.item.creator}</p>
-    <p class="pick-cost">Cost ${costLabel(pick.item.cost)}, ${domainLabel(pick.item.domain)} domain</p>
+    <p class="pick-cost">Cost ${costLabel(pick.cost)}, ${domainLabel(pick.item.domain)} domain</p>
     <div class="fit-rule" aria-hidden="true"><span style="width: ${pct}%"></span></div>
     <p class="pick-reason">${pick.reason}</p>`;
   return card;
@@ -906,7 +917,17 @@ function wire() {
     });
   }
 
+  const shortcutToggle = $('#shortcutToggle');
+  if (shortcutToggle) {
+    shortcutToggle.addEventListener('change', (event) => {
+      state.shortcuts = event.target.checked;
+      const hint = $('#planKeyHint');
+      if (hint) hint.hidden = !state.shortcuts;
+    });
+  }
+
   document.addEventListener('keydown', (event) => {
+    if (!state.shortcuts) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target || {};
     const tag = String(target.tagName || '').toUpperCase();

@@ -12,14 +12,25 @@
 // the same slot scoring as the greedy planner (profile fit, blended with mood
 // fit when any mood is set). Pure functions, no DOM, no network.
 
-import { SLOTS, scoreSlot, sanitizeBudget, planItinerary } from './itinerary.js';
+import { SLOTS, scoreSlot, sanitizeBudget, itemCost, planItinerary } from './itinerary.js';
 import { flattenMoods, moodMass } from './moods.js';
-import { explainDomainFit, fitPercent } from './similarity.js';
+import { explainDomainFit, fitPercent, isScorableItem } from './similarity.js';
 import { createTrace } from './trace.js';
 
 // Filling more slots always beats a higher score with fewer slots. A plan's
 // score sum is at most SLOTS.length, so this factor keeps the order strict.
 const FILL_WEIGHT = 10;
+
+// The solver walks every whole-dollar spend up to the budget, so the budget it
+// sees is capped: a hostile or corrupted input cannot allocate a giant array.
+// The reported budget and headroom stay honest inside the capped solve.
+export const MAX_SOLVE_BUDGET = 200000;
+
+// The frontier maps every complete plan onto the cost and fit plane, so its
+// count is the cross product of the per slot candidate lists. That product is
+// capped: a catalog seam that grows hostile contributes only its first plans
+// in deterministic order instead of hanging the page.
+export const MAX_ENUMERATED_PLANS = 250000;
 
 function sanitizeConstraints(constraints = {}) {
   const minFit = Number(constraints.minFit);
@@ -38,10 +49,10 @@ export function slotCandidates({ profile, moods, catalog, constraints }) {
   const bySlot = {};
   for (const slot of SLOTS) {
     bySlot[slot.id] = catalog
-      .filter((item) => item.domain === slot.domain && !rules.exclude.has(item.id))
+      .filter((item) => item.domain === slot.domain && isScorableItem(item) && !rules.exclude.has(item.id))
       .map((item) => {
         const score = scoreSlot(item, profile, weights, mass);
-        const cost = Math.max(0, Math.round(Number(item.cost) || 0));
+        const cost = itemCost(item);
         return { item, cost, total: score.total, profileFit: score.profileFit, moodFit: score.moodFit };
       })
       .filter((entry) => entry.total >= rules.minFit)
@@ -59,16 +70,24 @@ function better(a, b) {
 // Exact optimum by dynamic programming. dp[c] holds the best partial plan that
 // spends exactly c dollars over the slots seen so far.
 export function optimizeItinerary({ profile, moods, budget, catalog, constraints }) {
-  const safeBudget = sanitizeBudget(budget);
+  const safeBudget = Math.min(sanitizeBudget(budget), MAX_SOLVE_BUDGET);
   const { bySlot, weights, mass } = slotCandidates({ profile, moods, catalog, constraints });
 
-  let dp = new Array(safeBudget + 1).fill(null);
+  // No plan can spend more than the dearest item in each slot, so the DP only
+  // needs widths up to that ceiling; budgets above it change nothing.
+  const maxUseful = SLOTS.reduce(
+    (sum, slot) => sum + Math.max(0, ...bySlot[slot.id].map((cand) => cand.cost)),
+    0
+  );
+  const width = Math.min(safeBudget, maxUseful);
+
+  let dp = new Array(width + 1).fill(null);
   dp[0] = { value: 0, filled: 0, score: 0, cost: 0, choices: [] };
   let states = 0;
 
   for (const slot of SLOTS) {
-    const next = new Array(safeBudget + 1).fill(null);
-    for (let c = 0; c <= safeBudget; c++) {
+    const next = new Array(width + 1).fill(null);
+    for (let c = 0; c <= width; c++) {
       const base = dp[c];
       if (!base) continue;
       // Option 1: leave this slot empty.
@@ -77,7 +96,7 @@ export function optimizeItinerary({ profile, moods, budget, catalog, constraints
       // Option 2: any affordable candidate.
       for (const cand of bySlot[slot.id]) {
         const cost = c + cand.cost;
-        if (cost > safeBudget) continue;
+        if (cost > width) continue;
         states += 1;
         const filled = base.filled + 1;
         const score = base.score + cand.total;
@@ -101,6 +120,7 @@ export function optimizeItinerary({ profile, moods, budget, catalog, constraints
           slot: slot.id,
           verb: slot.verb,
           item: cand.item,
+          cost: cand.cost,
           profileFit: cand.profileFit,
           moodFit: cand.moodFit,
           total: cand.total,
@@ -164,6 +184,7 @@ export function enumeratePlans({ profile, moods, catalog, constraints }) {
   const plans = [];
   if (lists.some((list) => list.length === 0)) return plans;
   const walk = (index, cost, score, ids) => {
+    if (plans.length >= MAX_ENUMERATED_PLANS) return;
     if (index === lists.length) {
       plans.push({ ids, cost, fit: score / SLOTS.length });
       return;

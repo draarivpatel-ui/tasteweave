@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { planItinerary, scoreSlot, SLOTS, PROFILE_WEIGHT, MOOD_WEIGHT } from '../js/engine/itinerary.js';
+import { planItinerary, scoreSlot, SLOTS, PROFILE_WEIGHT, MOOD_WEIGHT, itemCost } from '../js/engine/itinerary.js';
 import { defaultProfile } from '../js/engine/profile.js';
 import { CATALOG } from '../js/data/catalog.js';
 
@@ -125,4 +125,56 @@ test('the real catalog keeps a zero cost escape hatch in every planner domain', 
     const free = CATALOG.some((item) => item.domain === slot.domain && item.cost === 0);
     assert.ok(free, `no zero cost item in ${slot.domain}`);
   }
+});
+
+test('a string cost budgets as a number, never concatenated into the total', () => {
+  const cat = mini.map((i) => (i.id === 'm1' ? { ...i, cost: '3' } : { ...i }));
+  const result = planItinerary({ profile: defaultProfile(), moods: NO_MOODS, budget: 40, catalog: cat });
+  assert.equal(result.picks.listen.cost, 3);
+  assert.equal(typeof result.totalCost, 'number');
+  assert.equal(result.totalCost, 3);
+  assert.equal(result.headroom, 37);
+});
+
+test('a fractional or negative cost budgets as the same integer the card shows', () => {
+  const cat = mini.map((i) => (i.id === 'm1' ? { ...i, cost: 7.9 } : i.id === 'f1' ? { ...i, cost: -3 } : { ...i }));
+  const result = planItinerary({ profile: defaultProfile(), moods: NO_MOODS, budget: 80, catalog: cat });
+  assert.equal(result.picks.listen.item.id, 'm1');
+  assert.equal(result.picks.listen.cost, 8);
+  assert.equal(result.picks.watch.cost, 0);
+  assert.equal(result.totalCost, result.picks.listen.cost + result.picks.watch.cost + result.picks.cook.cost + result.picks.read.cost);
+  assert.ok(result.headroom >= 0);
+});
+
+test('an unpriceable row is skipped, not budgeted as a free pick', () => {
+  const cat = mini.map((i) => (i.id === 'm1' ? { ...i, cost: 'abc' } : { ...i }));
+  const result = planItinerary({ profile: defaultProfile(), moods: NO_MOODS, budget: 80, catalog: cat });
+  assert.equal(result.picks.listen.item.id, 'm2');
+  assert.equal(result.picks.listen.cost, 12);
+});
+
+test('a row missing an attribute is skipped instead of scoring NaN', () => {
+  const cat = [
+    { id: 'bad', domain: 'music', title: 'Broken', creator: 'X', blurb: '', cost: 0, attrs: { energy: 95 } },
+    ...mini,
+  ];
+  const result = planItinerary({ profile: defaultProfile(), moods: ENERGIZE, budget: 80, catalog: cat });
+  assert.notEqual(result.picks.listen.item.id, 'bad');
+  assert.ok(Number.isFinite(result.picks.listen.total));
+});
+
+test('a row from an unknown domain is skipped without crashing', () => {
+  const cat = [
+    { id: 'alien', domain: 'nope', title: 'Alien', creator: 'X', blurb: '', cost: 0, attrs: {} },
+    ...mini,
+  ];
+  const result = planItinerary({ profile: defaultProfile(), moods: NO_MOODS, budget: 40, catalog: cat });
+  assert.equal(Object.keys(result.picks).length, 4);
+});
+
+test('itemCost normalizes loose cost data once for every planner', () => {
+  assert.equal(itemCost({ cost: '5' }), 5);
+  assert.equal(itemCost({ cost: 7.9 }), 8);
+  assert.equal(itemCost({ cost: -3 }), 0);
+  assert.equal(itemCost({ cost: null }), 0);
 });

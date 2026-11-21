@@ -89,18 +89,18 @@ All 40 catalog entries, all 8 neighbor archetypes, and the default profile are i
 
 ## Tests
 
-`npm test` runs eight files (95 tests) with the Node built in runner:
+`npm test` runs eight files (116 tests) with the Node built in runner:
 
 - `tests/similarity.test.js`: fit bounds, gap ordering, explanation shape, symmetry, mood alignment.
 - `tests/itinerary.test.js`: slot filling, domain correctness, zero budget sessions, upgrades, downgrades, blend weights.
 - `tests/budget.test.js`: share allocation, sanitizing, and a sweep that plans real sessions across six budgets.
 - `tests/trace.test.js`: trace shape, phase order, select step payloads, JSON serialization.
-- `tests/optimizer.test.js` (16): brute force cross-checks, budget and monotonicity invariants, constraints shared by both planners, frontier dominance, and a regression pin for the default profile.
-- `tests/frontier-ui.test.js` (11): the frontier chart against a recording canvas, the summary text, the strategy controls, manual radio changes followed by the `O` shortcut, the data badges and the page design rules.
-- `tests/dom-smoke.test.js` (13): static page and accessibility checks.
+- `tests/optimizer.test.js` (21): brute force cross-checks, budget and monotonicity invariants, constraints shared by both planners, frontier dominance, the solver and enumeration caps, and a regression pin for the default profile.
+- `tests/frontier-ui.test.js` (13): the frontier chart against a recording canvas, the summary text, the strategy controls, manual radio changes followed by the `O` shortcut, the shortcut opt out, the data badges and the page design rules.
+- `tests/dom-smoke.test.js` (15): static page and accessibility checks.
 - `tests/repository-hygiene.test.js` (4): encoded and binary probes, guards across all text files and binary metadata and a check for temporary files or caches.
 
-Current run: 95 tests, all passing. No network access is used at any point.
+Current run: 116 tests, all passing. No network access is used at any point.
 
 ## Project structure
 

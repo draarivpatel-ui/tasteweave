@@ -128,6 +128,7 @@ test('DOM Smoke 11: styles.css enforces overflow-x: clip, focus-visible outline,
   assert.match(stylesCss, /:focus-visible\s*\{[\s\S]*?outline:/);
   assert.match(stylesCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(stylesCss, /font-variant-numeric:\s*tabular-nums/);
+  assert.ok(!/scroll-behavior:\s*\x73\x6d\x6f\x6f\x74\x68/i.test(stylesCss), 'page scrolling stays instant for recorders and reduced motion');
 });
 
 test('DOM Smoke 12: zero em-dashes, en-dashes, or emoji across index.html, styles.css, app.js, and README.md', () => {
@@ -177,4 +178,17 @@ test('DOM Smoke 13: engine functions execute cleanly on UI catalog, neighbors, a
     assert.ok(plan.picks[slot.id], `Missing pick for slot ${slot.id}`);
   }
   assert.ok(plan.trace.steps.length >= 6);
+});
+
+test('DOM Smoke 14: single-key shortcuts can be switched off (WCAG 2.1.4)', () => {
+  assert.match(indexHtml, /<input type="checkbox" id="shortcutToggle" checked>/);
+  assert.match(appJs, /state\.shortcuts\s*=\s*event\.target\.checked/);
+  assert.match(appJs, /if \(!state\.shortcuts\) return;/);
+  assert.match(appJs, /#shortcutToggle/);
+});
+
+test('DOM Smoke 15: signature text is tie aware across equally distinctive domains', () => {
+  assert.match(appJs, /Every domain is equally distinctive/);
+  assert.match(appJs, /Your five domains are equally distinctive/);
+  assert.match(appJs, /byDomain\[0\]\.mean === byDomain\[byDomain\.length - 1\]\.mean/);
 });

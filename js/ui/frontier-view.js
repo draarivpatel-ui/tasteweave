@@ -61,18 +61,20 @@ export function drawFrontier(ctx, w, h, data, colors = FRONTIER_COLORS) {
   ctx.stroke();
   if (ctx.setLineDash) ctx.setLineDash([]);
 
-  ctx.strokeStyle = colors.frontier;
-  ctx.lineWidth = 1.75;
-  ctx.beginPath();
-  frontier.forEach((p, i) => {
-    if (i === 0) ctx.moveTo(s.x(p.cost), s.y(p.fit));
-    else {
-      ctx.lineTo(s.x(p.cost), s.y(frontier[i - 1].fit));
-      ctx.lineTo(s.x(p.cost), s.y(p.fit));
-    }
-  });
-  ctx.lineTo(w - s.pad.r, s.y(frontier[frontier.length - 1].fit));
-  ctx.stroke();
+  if (frontier && frontier.length) {
+    ctx.strokeStyle = colors.frontier;
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    frontier.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(s.x(p.cost), s.y(p.fit));
+      else {
+        ctx.lineTo(s.x(p.cost), s.y(frontier[i - 1].fit));
+        ctx.lineTo(s.x(p.cost), s.y(p.fit));
+      }
+    });
+    ctx.lineTo(w - s.pad.r, s.y(frontier[frontier.length - 1].fit));
+    ctx.stroke();
+  }
 
   if (greedy) {
     ctx.strokeStyle = colors.greedy;
@@ -97,6 +99,8 @@ export function frontierSummary(cmp) {
   const lead =
     gain > 0
       ? `Exact optimum under $${cmp.budget}: mean fit ${pct(cmp.optimal.meanFit)} for $${cmp.optimal.cost}, ${gain} points above the slot-share plan (${pct(cmp.greedy.meanFit)} for $${cmp.greedy.cost}).`
-      : `Exact optimum under $${cmp.budget}: mean fit ${pct(cmp.optimal.meanFit)} for $${cmp.optimal.cost}. The slot-share plan already matches it.`;
+      : gain < 0
+        ? `Exact optimum under $${cmp.budget}: mean fit ${pct(cmp.optimal.meanFit)} for $${cmp.optimal.cost}. The slot-share plan scores ${-gain} points higher on mean fit (${pct(cmp.greedy.meanFit)} for $${cmp.greedy.cost}) by leaving weak slots empty.`
+        : `Exact optimum under $${cmp.budget}: mean fit ${pct(cmp.optimal.meanFit)} for $${cmp.optimal.cost}. The slot-share plan already matches it.`;
   return `${lead} ${cmp.plans.length} complete plans scored, ${cmp.frontier.length} on the frontier.`;
 }

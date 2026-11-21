@@ -4,7 +4,7 @@
 // catalog it is handed, so a real taste API could replace the synthetic one.
 
 import { DOMAINS, ATTRIBUTES, TOTAL_ATTRIBUTES, standouts } from './profile.js';
-import { domainFit, moodAlignment, explainDomainFit, fitPercent } from './similarity.js';
+import { domainFit, moodAlignment, explainDomainFit, fitPercent, isScorableItem } from './similarity.js';
 import { flattenMoods, moodMass } from './moods.js';
 import { createTrace } from './trace.js';
 
@@ -22,6 +22,14 @@ export function sanitizeBudget(raw) {
   const n = Number(raw);
   if (!Number.isFinite(n)) return 0;
   return Math.max(0, Math.round(n));
+}
+
+// The price a planner charges for an item. Costs arrive as loose data through
+// the catalog seam, so both planners budget and display this normalized value:
+// a string like "5" or a fraction like 7.9 can never reach the totals as raw
+// text, and affordability compares the same number the UI reports.
+export function itemCost(item) {
+  return Math.max(0, Math.round(Number(item.cost) || 0));
 }
 
 // Integer budget shares per slot. Floors each share and hands the remainder
@@ -104,12 +112,12 @@ export function planItinerary({ profile, moods, budget, catalog }) {
   let totalCost = 0;
 
   for (const slot of SLOTS) {
-    const candidates = catalog.filter((item) => item.domain === slot.domain);
+    const candidates = catalog.filter((item) => item.domain === slot.domain && isScorableItem(item));
     const scored = candidates
       .map((item) => ({ item, score: scoreSlot(item, profile, weights, mass) }))
       .sort((a, b) => b.score.total - a.score.total);
     const best = scored[0];
-    const affordable = scored.filter((x) => x.item.cost <= allocations[slot.id]);
+    const affordable = scored.filter((x) => itemCost(x.item) <= allocations[slot.id]);
     const chosen = affordable[0];
 
     trace.step(
@@ -123,13 +131,14 @@ export function planItinerary({ profile, moods, budget, catalog }) {
       continue;
     }
 
-    totalCost += chosen.item.cost;
+    const chosenCost = itemCost(chosen.item);
+    totalCost += chosenCost;
     const runnerUp = affordable[1];
     const reason = reasonFor(profile, chosen.item, weights, mass);
 
-    let message = `${slot.verb}: picked ${chosen.item.title} by ${chosen.item.creator} for $${chosen.item.cost} (fit ${fitPercent(chosen.score.total)}).`;
+    let message = `${slot.verb}: picked ${chosen.item.title} by ${chosen.item.creator} for $${chosenCost} (fit ${fitPercent(chosen.score.total)}).`;
     if (best && best.item.id !== chosen.item.id) {
-      message += ` The top scorer, ${best.item.title} at $${best.item.cost}, sits over this slot share, so the plan stayed under budget.`;
+      message += ` The top scorer, ${best.item.title} at $${itemCost(best.item)}, sits over this slot share, so the plan stayed under budget.`;
     }
     if (runnerUp) {
       message += ` Runner up: ${runnerUp.item.title} (fit ${fitPercent(runnerUp.score.total)}).`;
@@ -139,7 +148,7 @@ export function planItinerary({ profile, moods, budget, catalog }) {
       slot: slot.id,
       chosen: chosen.item.title,
       creator: chosen.item.creator,
-      cost: chosen.item.cost,
+      cost: chosenCost,
       fit: fitPercent(chosen.score.total),
       runnerUp: runnerUp ? runnerUp.item.title : null,
       reason,
@@ -149,6 +158,7 @@ export function planItinerary({ profile, moods, budget, catalog }) {
       slot: slot.id,
       verb: slot.verb,
       item: chosen.item,
+      cost: chosenCost,
       profileFit: chosen.score.profileFit,
       moodFit: chosen.score.moodFit,
       total: chosen.score.total,

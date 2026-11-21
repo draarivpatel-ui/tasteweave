@@ -62,7 +62,6 @@
 *::after { box-sizing: border-box; }
 
 html {
-  scroll-behavior: smooth;
   scroll-padding-top: 88px;
   overflow-x: clip;
 }
@@ -1245,6 +1244,11 @@ html.js .reveal.in {
   border-color: var(--gold);
   color: var(--gold);
   background: var(--ground-3);
+}
+
+.shortcut-row {
+  grid-template-columns: 1fr;
+  margin-top: var(--space-2);
 }
 
 .strategy-toggle input:focus-visible + span {

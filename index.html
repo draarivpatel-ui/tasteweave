@@ -220,8 +220,11 @@
               <label><input type="radio" name="plan-strategy" value="greedy" checked><span>Slot shares</span></label>
               <label><input type="radio" name="plan-strategy" value="optimal"><span>Exact optimum</span></label>
             </div>
+            <div class="strategy-toggle shortcut-row">
+              <label><input type="checkbox" id="shortcutToggle" checked><span>Shortcut keys: P plans, O switches strategy</span></label>
+            </div>
           </fieldset>
-          <button type="submit" class="btn btn-solid" id="planButton">Plan My Afternoon <kbd>P</kbd></button>
+          <button type="submit" class="btn btn-solid" id="planButton">Plan My Afternoon <kbd id="planKeyHint">P</kbd></button>
         </form>
         <section class="agent-log" aria-labelledby="agentlog-title">
           <h3 id="agentlog-title">The Agent Ledger</h3>
