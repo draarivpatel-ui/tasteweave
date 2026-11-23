@@ -40,6 +40,8 @@ const state = {
   filter: 'all',
   strategy: 'greedy',
   shortcuts: true,
+  labRow: 'you',
+  labOpen: 1,
 };
 
 let refreshQueued = false;
@@ -68,6 +70,7 @@ function scheduleRefresh() {
     weaveViews.plate.setProfile(state.profile);
     weaveViews.radar.setProfile(state.profile);
     renderFrontier();
+    renderLab();
   });
 }
 
@@ -97,6 +100,7 @@ function scheduleFrontier() {
   requestAnimationFrame(() => {
     frontierQueued = false;
     renderFrontier();
+    renderLab();
   });
 }
 
@@ -869,6 +873,324 @@ function runPlanner(event) {
     `${state.strategy === 'optimal' ? 'Exact optimizer' : 'Slot-share planner'} finished: ${filled} picks, $${result.totalCost} of $${result.budget} spent, $${result.headroom} left.`;
   renderFrontier();
   $('#planSummary').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
+}
+
+/* Optimality and Regret Lab. The engine module is loaded dynamically so the
+ * whole section stays hidden if its file ever fails to arrive. */
+
+let frontierLab = null;
+let briefCache = null;
+const labMemo = {
+  rowsKey: '',
+  curveKey: '',
+  comparator: null,
+  curve: null,
+  rowId: 'you',
+  rowName: 'Your Sliders',
+  rowProfile: null,
+  brief: null,
+};
+
+import('./js/engine/frontier-lab.js')
+  .then((module) => {
+    frontierLab = module;
+    initLab();
+  })
+  .catch(() => {
+    const section = $('#lab');
+    if (section) section.hidden = true;
+  });
+
+function initLab() {
+  const section = $('#lab');
+  if (!section) return;
+  briefCache = frontierLab.createBriefCache();
+  const restored = frontierLab.decodeShareState(location.hash);
+  if (restored) applyShareState(restored);
+  section.hidden = false;
+  wireLab();
+  applyLabOpen();
+  renderLab();
+  runLabTests();
+}
+
+function applyShareState(decoded) {
+  state.profile = decoded.profile;
+  state.moods = { ...state.moods, ...decoded.moods };
+  state.budget = decoded.budget;
+  state.strategy = decoded.strategy === 'exact' ? 'optimal' : 'greedy';
+  state.labRow = decoded.archetype;
+  state.labOpen = decoded.labOpen;
+  $('#budgetRange').value = String(state.budget);
+  $('#budgetOutput').textContent = `$${state.budget}`;
+  for (const mood of MOODS) {
+    $(`#mood-${mood.id}`).value = String(state.moods[mood.id]);
+    $(`#mood-${mood.id}-out`).textContent = String(state.moods[mood.id]);
+  }
+  const radio = document.querySelector(`input[name="plan-strategy"][value="${state.strategy}"]`);
+  if (radio) radio.checked = true;
+  saveProfile();
+  syncAllControls();
+  scheduleRefresh();
+}
+
+function applyLabOpen() {
+  const body = $('#labBody');
+  const toggle = $('#labToggle');
+  if (!body || !toggle) return;
+  body.hidden = !state.labOpen;
+  toggle.setAttribute('aria-expanded', state.labOpen ? 'true' : 'false');
+  toggle.textContent = state.labOpen ? 'Hide the Lab' : 'Show the Lab';
+}
+
+function renderLab() {
+  if (!frontierLab) return;
+  const section = $('#lab');
+  if (!section || section.hidden) return;
+
+  const rowsKey = frontierLab.encodeShareState({
+    profile: state.profile,
+    moods: state.moods,
+    budget: 0,
+    strategy: 'greedy',
+    archetype: 'you',
+    labOpen: 1,
+  });
+  if (labMemo.rowsKey !== rowsKey) {
+    labMemo.rowsKey = rowsKey;
+    labMemo.comparator = frontierLab.buildComparator({
+      profile: state.profile,
+      moods: state.moods,
+      catalog: CATALOG,
+      neighbors: NEIGHBORS,
+    });
+  }
+  if (!labMemo.comparator.rows.some((row) => row.id === state.labRow)) state.labRow = 'you';
+  const tableKey = `${rowsKey}|${state.labRow}`;
+  if (labMemo.tableKey !== tableKey) {
+    labMemo.tableKey = tableKey;
+    renderLabTable();
+  }
+  const row = labMemo.comparator.rows.find((r) => r.id === state.labRow);
+  const curveKey = `${rowsKey}|${row.id}`;
+  if (labMemo.curveKey !== curveKey) {
+    labMemo.curveKey = curveKey;
+    labMemo.rowId = row.id;
+    labMemo.rowName = row.name;
+    labMemo.rowProfile = row.profile;
+    labMemo.curve = frontierLab.regretCurve({ profile: row.profile, moods: state.moods, catalog: CATALOG });
+  }
+  renderLabChart();
+  renderLabBrief();
+}
+
+function renderLabTable() {
+  const tbody = $('#labTableBody');
+  const hadFocus =
+    document.activeElement &&
+    document.activeElement.classList &&
+    document.activeElement.classList.contains('lab-row-pick');
+  const pct = (v) => Math.round(v * 100);
+  tbody.innerHTML = labMemo.comparator.rows
+    .map((row) => {
+      const cells = row.cells
+        .map((cell) => {
+          const g = pct(cell.greedy.meanFit);
+          const e = pct(cell.exact.meanFit);
+          const r = pct(cell.regret);
+          const tip = `slot shares $${cell.greedy.cost}, exact $${cell.exact.cost}`;
+          return `<td title="${tip}"><span class="lab-cell-g">${g}</span><span class="lab-cell-sep">/</span><span class="lab-cell-e">${e}</span><span class="lab-cell-r${r === 0 ? ' lab-r-zero' : ''}">${r > 0 ? `+${r}` : r}</span></td>`;
+        })
+        .join('');
+      const action =
+        row.source === 'archetype'
+          ? `<button type="button" class="lab-load" data-load="${row.id}">Load into Studio</button>`
+          : '<span class="lab-live-note">live sliders</span>';
+      const knee = row.knee ? `$${row.knee.x}` : 'flat';
+      return `<tr><td><button type="button" class="lab-row-pick" data-row="${row.id}" aria-pressed="${row.id === state.labRow}"><span class="lab-row-swatch" aria-hidden="true"></span>${row.name}</button></td>${cells}<td>${knee}</td><td>${row.frontierCount}/${row.planCount}</td><td>${action}</td></tr>`;
+    })
+    .join('');
+  const violations = labMemo.comparator.violations;
+  $('#labLadderNote').textContent = violations.length
+    ? `Honesty check: ${violations.length} ladder cells broke an invariant and are flagged above.`
+    : 'Cell math reads greedy / exact mean fit with the regret in parentheses. Every cell holds: the exact optimum never trails slot shares, and no plan overspends.';
+  if (hadFocus) {
+    const btn = tbody.querySelector('.lab-row-pick[aria-pressed="true"]');
+    if (btn) btn.focus();
+  }
+}
+
+function renderLabChart() {
+  const box = $('#labChart');
+  if (!box || !labMemo.curve) return;
+  const model = frontierLab.chartModel(labMemo.curve, { w: 760, h: 280, budget: state.budget });
+  box.innerHTML = frontierLab.chartSvg(model);
+  const detail = $('#labChartDetail');
+  if (!detail.textContent) {
+    detail.textContent = `${labMemo.rowName} on the curve. Focus the knee or largest regret marker for the plan behind it.`;
+  }
+}
+
+function showLabDetail(budget) {
+  const detail = frontierLab.detailAt({ profile: labMemo.rowProfile, moods: state.moods, catalog: CATALOG, budget });
+  const names = detail.exact.picks.filter((p) => p.title).map((p) => `${p.verb} ${p.title}`).join(', ') || 'nothing affordable';
+  const e = Math.round(detail.exact.meanFit * 100);
+  const g = Math.round(detail.greedy.meanFit * 100);
+  const r = Math.round(detail.regret * 100);
+  $('#labChartDetail').textContent =
+    `At $${detail.budget} on ${labMemo.rowName}: exact optimum mean fit ${e} for $${detail.exact.cost} (${names}). Slot shares mean fit ${g} for $${detail.greedy.cost}. Regret ${r} points.`;
+}
+
+function renderLabBrief() {
+  if (!briefCache) return;
+  const key = frontierLab.encodeShareState(state);
+  labMemo.brief = briefCache.payloadFor(key, () =>
+    frontierLab.buildBrief({ profile: state.profile, moods: state.moods, budget: state.budget, strategy: state.strategy, catalog: CATALOG })
+  );
+  $('#labDigest').textContent = `sha256 ${labMemo.brief.digest}`;
+}
+
+function setLabStatus(text) {
+  $('#labExportStatus').textContent = text;
+}
+
+const BRIEF_FILES = {
+  json: ['tasteweave-brief.json', 'application/json'],
+  csv: ['tasteweave-brief.csv', 'text/csv'],
+  markdown: ['tasteweave-brief.md', 'text/markdown'],
+};
+
+function downloadBrief(kind) {
+  const record = labMemo.brief;
+  const meta = BRIEF_FILES[kind];
+  if (!record || !meta) return;
+  const blob = new Blob([record[kind]], { type: meta[1] });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = meta[0];
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  setLabStatus(`${meta[0]} written, stamped with digest ${record.digest.slice(0, 20)}.`);
+}
+
+function copyShareLink() {
+  const link = `${location.href.split('#')[0]}#${frontierLab.encodeShareState(state)}`;
+  const finish = (copied) => setLabStatus(`${copied ? 'Share link copied' : 'Share link, copy manually'}: ${link}`);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(
+      () => finish(true),
+      () => fallbackCopy(link, finish)
+    );
+  } else {
+    fallbackCopy(link, finish);
+  }
+}
+
+function fallbackCopy(text, finish) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
+  }
+  area.remove();
+  finish(copied);
+}
+
+function runTamperCheck() {
+  const record = labMemo.brief;
+  if (!record) return;
+  const clean = frontierLab.verifyBrief(record.json);
+  let bad = { ok: false, expected: '', found: '' };
+  try {
+    bad = frontierLab.verifyBrief(frontierLab.tamperJsonBrief(record.json));
+  } catch {
+    bad = { ok: true, expected: '', found: '' };
+  }
+  setLabStatus(
+    bad.ok
+      ? 'Tamper check failed to catch a mutation. The audit itself needs attention.'
+      : `Clean brief verifies: ${clean.ok}. Mutated copy caught, expected ${String(bad.expected).slice(0, 16)} but found ${String(bad.found).slice(0, 16)}.`
+  );
+}
+
+function runLabTests() {
+  const results = frontierLab.runSelfTests({ catalog: CATALOG, neighbors: NEIGHBORS });
+  const passed = results.filter((r) => r.pass).length;
+  $('#labTestCount').textContent = `${passed}/${results.length} passing`;
+  $('#labTestList').replaceChildren(
+    ...results.map((r) => {
+      const li = document.createElement('li');
+      li.className = `lab-test ${r.pass ? 'lab-pass' : 'lab-fail'}`;
+      const name = document.createElement('span');
+      name.className = 'lab-test-name';
+      name.textContent = r.name;
+      const detail = document.createElement('span');
+      detail.className = 'lab-test-detail';
+      detail.textContent = r.pass ? r.detail : `FAILED ${r.detail}`;
+      li.append(name, detail);
+      return li;
+    })
+  );
+}
+
+function wireLab() {
+  $('#labToggle').addEventListener('click', () => {
+    state.labOpen = state.labOpen ? 0 : 1;
+    applyLabOpen();
+  });
+
+  $('#labTableBody').addEventListener('click', (event) => {
+    const pick = event.target.closest('.lab-row-pick');
+    if (pick) {
+      state.labRow = pick.dataset.row;
+      renderLab();
+      return;
+    }
+    const load = event.target.closest('.lab-load');
+    if (load) loadArchetypeIntoStudio(load.dataset.load);
+  });
+
+  const chart = $('#labChart');
+  chart.addEventListener('click', (event) => {
+    const marker = event.target.closest('.lc-marker');
+    if (marker) showLabDetail(Number(marker.dataset.budget));
+  });
+  chart.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const marker = event.target.closest('.lc-marker');
+    if (!marker) return;
+    event.preventDefault();
+    showLabDetail(Number(marker.dataset.budget));
+  });
+
+  $('#labExportJson').addEventListener('click', () => downloadBrief('json'));
+  $('#labExportCsv').addEventListener('click', () => downloadBrief('csv'));
+  $('#labExportMd').addEventListener('click', () => downloadBrief('markdown'));
+  $('#labShare').addEventListener('click', copyShareLink);
+  $('#labTamper').addEventListener('click', runTamperCheck);
+  $('#labRunTests').addEventListener('click', runLabTests);
+}
+
+function loadArchetypeIntoStudio(id) {
+  const neighbor = NEIGHBORS.find((n) => n.id === id);
+  if (!neighbor || !isValidProfile(neighbor.profile)) return;
+  state.profile = JSON.parse(JSON.stringify(neighbor.profile));
+  state.labRow = 'you';
+  saveProfile();
+  syncAllControls();
+  scheduleRefresh();
+  $('#labChartDetail').textContent = `${neighbor.name} loaded into the Profile Studio. Every slider now mirrors that archetype.`;
 }
 
 /* Wiring */

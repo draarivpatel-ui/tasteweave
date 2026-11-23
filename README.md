@@ -2,11 +2,12 @@
 
 A taste graph planner, built for the Qloo Agentic Hackathon by Aariv Patel.
 
-Rate twenty attribute sliders across music, film, food, books, and places. TasteWeave turns that profile into three things, computed in the open over a labeled synthetic dataset:
+Rate twenty attribute sliders across music, film, food, books, and places. TasteWeave turns that profile into four things, computed in the open over a labeled synthetic dataset:
 
 1. A discovery feed of catalog matches and taste neighbor archetypes, where every card shows the attribute gaps behind its score.
 2. An agentic afternoon planner that takes a budget and four mood weights, assembles a listen, watch, cook, read session, and writes its full decision trace to an agent log, step by step.
 3. A taste signature drawn two ways on canvas: a twenty spoke radar and a woven thread drawing, both live, both responding to every slider.
+4. An optimality and regret lab that audits the planner itself: five profiles on a budget ladder, the exact optimum against slot shares at every step, regret curves, shareable plan briefs with a hash check, and a self test battery that runs in the page.
 
 Everything runs locally in one static page. The catalog, the archetypes, and all scores are synthetic and labeled as such. No network requests, no accounts, no tracking.
 
@@ -21,6 +22,10 @@ Everything runs locally in one static page. The catalog, the archetypes, and all
 - Keyboard: P plans the afternoon, O switches between slot shares and the exact optimum and plans again. Shortcuts pause while a text field has focus.
 - Agent Log: the planner writes a decision trace (read, mood, budget, search, select, review, done), and the panel replays it one step at a time, including when a top scorer was skipped to stay under budget.
 - Taste Signature: a canvas radar with one spoke per attribute, and a woven thread drawing where each domain is a thread whose height follows its four attribute values. Both redraw as you drag.
+- Optimality and Regret Lab: five profiles (your live sliders plus four synthetic archetypes) run through both planners at `$0`, `$20`, `$40`, `$60` and `$80`, showing greedy fit, exact fit and the regret between them per cell, with a knee estimate and Pareto hull compression per row. An SVG chart plots the exact optimum and slot share curves from `$0` to `$80` with the Pareto hull, the regret gap bars, your current budget and keyboard focusable knee markers that read out the plan behind each point. Any lab archetype can be loaded into the Profile Studio.
+- Audited plan brief: the current plan exports as JSON, a formula safe CSV, or Markdown, all stamped with the same SHA-256 digest shown on the page (computed locally, no crypto calls). A verify check parses a brief back and confirms or rejects the digest, and a tamper demo flips one field and shows the mismatch.
+- Share links: the whole state (profile, moods, budget, strategy, selected lab row, lab panel) encodes into a strict `#tw=` bookmark hash that restores on reload and fails closed on anything malformed.
+- Self tests: the lab ships a deterministic battery of nineteen in page checks, from SHA-256 known answers and optimizer invariants to CSV formula neutralization and codec round trips, with results listed live.
 - Accessibility: semantic landmarks, labeled sliders, radio filter, keyboard operable controls, visible focus, skip link, live status regions, and reduced motion support.
 
 ## Try it
@@ -72,6 +77,16 @@ How the optimizer is checked:
 
 Nutrition is not modeled. The catalog has no nutrition data, and inventing nutrition figures for invented dishes would put made-up measurements on screen, so the frontier trades taste against cost only.
 
+## The optimality and regret lab
+
+`js/engine/frontier-lab.js` turns the optimizer comparison into an audit surface:
+
+- The budget ladder runs five profiles through both planners at `$0`, `$20`, `$40`, `$60` and `$80`. Every cell is checked in code: the exact optimum never scores below slot shares, neither side ever overspends, and violations would be flagged rather than hidden. Each row also reports its marginal fit per dollar knee and Pareto compression (`frontier plans / 4096`).
+- The curve sweeps `$0` to `$80` in `$2` steps for the selected profile and draws the exact path, the slot share path, the Pareto hull of all complete plans, and the regret bars between them, plus the point of maximum regret and the knee (the point of maximum distance from the chord between the sweep ends).
+- The audited brief serializes one canonical payload (sorted keys, dangerous keys dropped) and stamps a pure JavaScript SHA-256 digest on it. One digest stamped record is cached per state and shared by the on page line, the JSON export, the CSV provenance header and the Markdown footer, so the four surfaces can never disagree. CSV cells are neutralized against spreadsheet formula injection, and `verifyBrief` fails closed on non JSON, missing digests, prototype keys and mismatches.
+- The `#tw=` codec writes state to a compact base64url JSON payload and decodes it strictly: every field must be present and correctly typed, ranges clamp into bounds, `__proto__`, `constructor` and `prototype` keys are rejected, and anything else returns null so a poisoned link can never half restore the app.
+- The self test battery (`runSelfTests`) executes the same checks in the page: SHA-256 known answers, a 4096 plan brute force agreement spot check, the exact at or above greedy invariant across the ladder, budget monotonicity, `$0` feasibility, score bounds, CSV escaping, tamper detection and the codec round trip.
+
 ## Where the Qloo taste API would plug in
 
 The shipped app makes no network calls and includes no API keys. The dataset is synthetic by design, and the code is arranged so a live integration would replace data, not logic:
@@ -89,18 +104,20 @@ All 40 catalog entries, all 8 neighbor archetypes, and the default profile are i
 
 ## Tests
 
-`npm test` runs eight files (116 tests) with the Node built in runner:
+`npm test` runs ten files (431 tests) with the Node built in runner:
 
-- `tests/similarity.test.js`: fit bounds, gap ordering, explanation shape, symmetry, mood alignment.
-- `tests/itinerary.test.js`: slot filling, domain correctness, zero budget sessions, upgrades, downgrades, blend weights.
-- `tests/budget.test.js`: share allocation, sanitizing, and a sweep that plans real sessions across six budgets.
-- `tests/trace.test.js`: trace shape, phase order, select step payloads, JSON serialization.
+- `tests/similarity.test.js` (23): fit bounds, gap ordering, explanation shape, symmetry, mood alignment.
+- `tests/itinerary.test.js` (19): slot filling, domain correctness, zero budget sessions, upgrades, downgrades, blend weights.
+- `tests/budget.test.js` (8): share allocation, sanitizing, and a sweep that plans real sessions across six budgets.
+- `tests/trace.test.js` (13): trace shape, phase order, select step payloads, JSON serialization.
 - `tests/optimizer.test.js` (21): brute force cross-checks, budget and monotonicity invariants, constraints shared by both planners, frontier dominance, the solver and enumeration caps, and a regression pin for the default profile.
 - `tests/frontier-ui.test.js` (13): the frontier chart against a recording canvas, the summary text, the strategy controls, manual radio changes followed by the `O` shortcut, the shortcut opt out, the data badges and the page design rules.
 - `tests/dom-smoke.test.js` (15): static page and accessibility checks.
 - `tests/repository-hygiene.test.js` (4): encoded and binary probes, guards across all text files and binary metadata and a check for temporary files or caches.
+- `tests/frontier-lab.test.js` (245): SHA-256 known answers and reference comparisons, base64url edge cases, codec round trips over seeded profiles plus a hostile hash battery that must fail closed, per cell comparator invariants across all twenty five ladder cells, regret curve checks against direct planner calls, knee detection, brief payload determinism, digest parity across all four export surfaces, CSV formula neutralization, tamper verification, chart model bounds and the in page self test battery.
+- `tests/lab-ui.test.js` (70): lab section structure, control ids, table and chart markup, style hooks, the app wiring (dynamic import, hash restore, memoized comparator, cached digest record, marker events, archetype loading) and hygiene on the new surface.
 
-Current run: 116 tests, all passing. No network access is used at any point.
+Current run: 431 tests, all passing. No network access is used at any point.
 
 ## Project structure
 
@@ -115,10 +132,11 @@ tasteweave/
   js/engine/itinerary.js  slots, budget, planner, blend
   js/engine/trace.js      decision trace
   js/engine/optimizer.js  exact budget optimizer and Pareto frontier
+  js/engine/frontier-lab.js  optimality lab: comparator, curve, codec, SHA-256 brief, chart model, self tests
   js/ui/frontier-view.js  frontier chart drawing (pure, testable)
   js/data/catalog.js      synthetic catalog (the first API seam)
   js/data/personas.js     synthetic archetypes (the second API seam)
-  tests/                  eight node:test files
+  tests/                  ten node:test files
   README.md  NOTES.md  LICENSE
 ```
 

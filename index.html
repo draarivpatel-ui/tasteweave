@@ -48,6 +48,7 @@
         <a href="#profile">Studio</a>
         <a href="#discover">Catalog</a>
         <a href="#planner">Planner</a>
+        <a href="#lab">Lab</a>
         <a href="#signature">Signature</a>
       </nav>
     </div>
@@ -253,6 +254,95 @@
         </ul>
         <figcaption id="frontierSummary" class="frontier-summary" aria-live="polite"></figcaption>
       </figure>
+    </section>
+
+    <section class="section reveal" id="lab" aria-labelledby="lab-title" hidden>
+      <header class="section-head">
+        <div class="rule-mark" aria-hidden="true">
+          <svg class="thread-mark" viewBox="0 0 96 14" width="96" height="14" focusable="false">
+            <path d="M2 4 C 24 1, 48 12, 94 3" stroke="#E5A83B" stroke-width="1.6" fill="none" stroke-linecap="round"></path>
+            <path d="M2 8 C 30 14, 60 3, 94 9" stroke="#E07A5F" stroke-width="1.6" fill="none" stroke-linecap="round"></path>
+            <path d="M2 12 C 26 8, 56 15, 94 12" stroke="#7E9CB9" stroke-width="1.6" fill="none" stroke-linecap="round"></path>
+          </svg>
+          <span class="rule-line"></span>
+        </div>
+        <h2 id="lab-title">The Optimality and Regret Lab</h2>
+      </header>
+
+      <div class="lab-topbar">
+        <button type="button" class="btn btn-ghost" id="labToggle" aria-expanded="true" aria-controls="labBody">Hide the Lab</button>
+      </div>
+
+      <div class="lab-body" id="labBody">
+      <div class="lab-block" aria-labelledby="lab-ladder-title">
+        <div class="band-head">
+          <h3 id="lab-ladder-title">Five Profiles on the Budget Ladder</h3>
+          <span class="data-badge data-badge-synthetic">Four synthetic archetypes plus your sliders</span>
+        </div>
+        <div class="lab-table-scroll">
+          <table class="lab-table">
+            <thead>
+              <tr>
+                <th scope="col">Profile</th>
+                <th scope="col">$0</th>
+                <th scope="col">$20</th>
+                <th scope="col">$40</th>
+                <th scope="col">$60</th>
+                <th scope="col">$80</th>
+                <th scope="col">Knee</th>
+                <th scope="col">Hull</th>
+                <th scope="col" aria-label="Load a profile into the studio"></th>
+              </tr>
+            </thead>
+            <tbody id="labTableBody"></tbody>
+          </table>
+        </div>
+        <p id="labLadderNote" class="lab-note" aria-live="polite"></p>
+      </div>
+
+      <figure class="lab-block lab-curve" aria-labelledby="lab-curve-title">
+        <div class="band-head">
+          <h3 id="lab-curve-title">Pareto Hull Against Slot Shares</h3>
+          <span class="data-badge data-badge-computed">Computed in this tab</span>
+        </div>
+        <div id="labChart" class="lab-chart"></div>
+        <ul class="frontier-key" aria-label="Chart key">
+          <li><span class="key-line key-exact" aria-hidden="true"></span>Exact optimum</li>
+          <li><span class="key-line key-greedy" aria-hidden="true"></span>Slot shares</li>
+          <li><span class="key-line key-regret" aria-hidden="true"></span>Regret gap</li>
+          <li><span class="key-dot key-knee" aria-hidden="true"></span>Knee</li>
+          <li><span class="key-dash" aria-hidden="true"></span>Frontier hull</li>
+        </ul>
+        <figcaption id="labChartDetail" class="lab-detail" aria-live="polite"></figcaption>
+      </figure>
+
+      <div class="lab-block" aria-labelledby="lab-export-title">
+        <div class="band-head">
+          <h3 id="lab-export-title">The Audited Plan Brief</h3>
+          <span class="data-badge data-badge-computed">Pure JavaScript SHA-256</span>
+        </div>
+        <p class="lab-fingerprint"><code id="labDigest">pending</code></p>
+        <div class="lab-actions">
+          <button type="button" class="btn btn-ghost" id="labExportJson">JSON</button>
+          <button type="button" class="btn btn-ghost" id="labExportCsv">CSV</button>
+          <button type="button" class="btn btn-ghost" id="labExportMd">Markdown</button>
+          <button type="button" class="btn btn-ghost" id="labShare">Copy Share Link</button>
+          <button type="button" class="btn btn-ghost" id="labTamper">Tamper Check</button>
+        </div>
+        <p id="labExportStatus" class="lab-note" role="status"></p>
+      </div>
+
+      <div class="lab-block" aria-labelledby="lab-tests-title">
+        <div class="band-head">
+          <h3 id="lab-tests-title">Deterministic Self-Tests</h3>
+          <span class="data-badge data-badge-computed" id="labTestCount">pending</span>
+        </div>
+        <div class="lab-actions">
+          <button type="button" class="btn btn-ghost" id="labRunTests">Run Self-Tests Again</button>
+        </div>
+        <ol id="labTestList" class="lab-test-list"></ol>
+      </div>
+      </div>
     </section>
 
     <section class="section reveal" id="signature" aria-labelledby="signature-title">
