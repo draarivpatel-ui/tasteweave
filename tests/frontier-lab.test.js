@@ -1072,3 +1072,35 @@ test('engine: analyzeProfile honors a custom budget list', () => {
   const out = analyzeProfile({ profile: defaultProfile(), moods: NO_MOODS, catalog: CATALOG, budgets: [7, 3, 7, 61] });
   assert.deepEqual(out.cells.map((c) => c.budget), [3, 7, 61]);
 });
+
+/* ---------------- L580 codec, cache, and export hardening regressions ---------------- */
+
+test('base64url decode rejects nonzero canonical padding bits', () => {
+  assert.deepEqual(Array.from(base64urlDecode('QQ')), [65]);
+  assert.equal(base64urlDecode('QU'), null);
+  assert.deepEqual(Array.from(base64urlDecode('YWI')), [97, 98]);
+  assert.equal(base64urlDecode('YWJ'), null);
+});
+
+test('export cache records are deeply immutable so later callers cannot rewrite history', () => {
+  const cache = createBriefCache();
+  const record = cache.payloadFor('frozen', () => buildBrief({ profile: defaultProfile(), moods: NO_MOODS, budget: 40, strategy: 'exact', catalog: CATALOG }));
+  assert.throws(() => { record.payload.plan.budget = 99; }, TypeError);
+  assert.throws(() => { record.payload.plan.picks[0].cost = 99; }, TypeError);
+  assert.equal(cache.payloadFor('frozen', () => { throw new Error('rebuilt'); }).payload.plan.budget, 40);
+});
+
+test('markdown export escapes table pipes and backslashes in catalog text', () => {
+  const evil = {
+    ...brief,
+    plan: {
+      ...brief.plan,
+      picks: [{ slot: 'listen', verb: 'Listen', title: 'A | B \\ side', creator: 'C | D', cost: 0, fit: 50 }],
+    },
+  };
+  const md = renderMarkdownBrief(evil, 'f'.repeat(64));
+  const row = md.split('\n').find((line) => line.includes('A \\| B'));
+  assert.ok(row, 'escaped pick row exists');
+  assert.ok(row.includes('C \\| D'), 'creator pipe is escaped');
+  assert.ok(row.includes('\\\\'), 'backslash is escaped');
+});

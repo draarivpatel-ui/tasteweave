@@ -104,7 +104,7 @@ All 40 catalog entries, all 8 neighbor archetypes, and the default profile are i
 
 ## Tests
 
-`npm test` runs ten files (431 tests) with the Node built in runner:
+`npm test` runs ten files (434 tests) with the Node built in runner:
 
 - `tests/similarity.test.js` (23): fit bounds, gap ordering, explanation shape, symmetry, mood alignment.
 - `tests/itinerary.test.js` (19): slot filling, domain correctness, zero budget sessions, upgrades, downgrades, blend weights.
@@ -114,10 +114,10 @@ All 40 catalog entries, all 8 neighbor archetypes, and the default profile are i
 - `tests/frontier-ui.test.js` (13): the frontier chart against a recording canvas, the summary text, the strategy controls, manual radio changes followed by the `O` shortcut, the shortcut opt out, the data badges and the page design rules.
 - `tests/dom-smoke.test.js` (15): static page and accessibility checks.
 - `tests/repository-hygiene.test.js` (4): encoded and binary probes, guards across all text files and binary metadata and a check for temporary files or caches.
-- `tests/frontier-lab.test.js` (245): SHA-256 known answers and reference comparisons, base64url edge cases, codec round trips over seeded profiles plus a hostile hash battery that must fail closed, per cell comparator invariants across all twenty five ladder cells, regret curve checks against direct planner calls, knee detection, brief payload determinism, digest parity across all four export surfaces, CSV formula neutralization, tamper verification, chart model bounds and the in page self test battery.
+- `tests/frontier-lab.test.js` (245): SHA-256 known answers and reference comparisons, base64url edge cases, codec round trips over seeded profiles plus a hostile hash battery that must fail closed, per cell comparator invariants across all twenty five ladder cells, regret curve checks against direct planner calls, knee detection, brief payload determinism, digest parity across all four export surfaces, CSV formula neutralization, canonical base64url padding-bit rejection, immutable export cache records, Markdown table escaping, tamper verification, chart model bounds and the in page self test battery.
 - `tests/lab-ui.test.js` (70): lab section structure, control ids, table and chart markup, style hooks, the app wiring (dynamic import, hash restore, memoized comparator, cached digest record, marker events, archetype loading) and hygiene on the new surface.
 
-Current run: 431 tests, all passing. No network access is used at any point.
+Current run: 434 tests, all passing. No network access is used at any point.
 
 ## Project structure
 

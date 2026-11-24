@@ -87,6 +87,8 @@ export function base64urlDecode(text) {
     const c1 = B64_REVERSE.get(text[i + 1]);
     const c2 = i + 2 < text.length ? B64_REVERSE.get(text[i + 2]) : -1;
     const c3 = i + 3 < text.length ? B64_REVERSE.get(text[i + 3]) : -1;
+    if (c2 < 0 && (c1 & 15) !== 0) return null;
+    if (c2 >= 0 && c3 < 0 && (c2 & 3) !== 0) return null;
     out.push((c0 << 2) | (c1 >> 4));
     if (c2 >= 0) out.push(((c1 & 15) << 4) | (c2 >> 2));
     if (c3 >= 0) out.push(((c2 & 3) << 6) | c3);
@@ -644,9 +646,13 @@ export function renderCsvBrief(payload, digest) {
   return `${lines.join('\n')}\n`;
 }
 
+function markdownCell(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
+}
+
 export function renderMarkdownBrief(payload, digest) {
   const picks = payload.plan.picks
-    .map((pick) => `| ${pick.verb} | ${pick.title || '(empty)'} | ${pick.creator || ''} | $${pick.cost} | ${pick.fit} |`)
+    .map((pick) => `| ${markdownCell(pick.verb)} | ${markdownCell(pick.title || '(empty)')} | ${markdownCell(pick.creator || '')} | $${pick.cost} | ${pick.fit} |`)
     .join('\n');
   return [
     '# TasteWeave Plan Brief',
@@ -671,6 +677,14 @@ export function renderMarkdownBrief(payload, digest) {
 // ONE canonical digest-stamped payload per state key. The on-page fingerprint,
 // the JSON download, the CSV provenance header and the Markdown footer all
 // read from the same cached object, so they can never drift apart.
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const key of Object.keys(value)) deepFreeze(value[key]);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 export function createBriefCache(limit = 16) {
   const map = new Map();
   const cap = Math.max(1, Math.round(Number(limit) || 16));
@@ -680,13 +694,13 @@ export function createBriefCache(limit = 16) {
       if (map.has(k)) return map.get(k);
       const payload = builder();
       const digest = briefDigest(payload);
-      const record = {
+      const record = deepFreeze({
         payload,
         digest,
         json: renderJsonBrief(payload, digest),
         csv: renderCsvBrief(payload, digest),
         markdown: renderMarkdownBrief(payload, digest),
-      };
+      });
       map.set(k, record);
       if (map.size > cap) map.delete(map.keys().next().value);
       return record;
