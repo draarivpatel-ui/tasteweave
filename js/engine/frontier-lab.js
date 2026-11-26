@@ -612,7 +612,10 @@ export function renderJsonBrief(payload, digest) {
 // quoted with doubled quotes. Applied to every cell, not just titles.
 export function csvCell(value) {
   let s = value === null || value === undefined ? '' : String(value);
-  if (/^\s*[=+\-@]/.test(s) || /^[\t\n\v\f\r]/.test(s)) s = `'${s}`;
+  const lead = (/^[\s\p{Cf}\p{Cc}]*/u.exec(s) || [''])[0];
+  const first = s.charAt(lead.length);
+  const plainNumber = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s.slice(lead.length));
+  if (lead.length > 0 || (first !== '' && '=+-@'.indexOf(first) !== -1 && !(first === '-' && plainNumber))) s = `'${s}`;
   if (/[",\n\r']/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;
 }
