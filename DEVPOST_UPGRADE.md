@@ -32,7 +32,7 @@ Nutrition was left out on purpose. The catalog has no nutrition data, and invent
 
 ## Accomplishments
 
-95 automated tests pass. Synthetic data, computed numbers and browser-only storage each carry a visible badge. Keyboard shortcuts plan the afternoon (P) and switch strategies (O).
+434 automated tests pass. Synthetic data, computed numbers and browser-only storage each carry a visible badge. Keyboard shortcuts plan the afternoon (P) and switch strategies (O).
 
 ## What's next
 
