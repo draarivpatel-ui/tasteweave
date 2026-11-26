@@ -104,7 +104,7 @@ All 40 catalog entries, all 8 neighbor archetypes, and the default profile are i
 
 ## Tests
 
-`npm test` runs eleven files (435 tests) with the Node built in runner:
+`npm test` runs twelve files (436 tests) with the Node built in runner:
 
 - `tests/similarity.test.js` (23): fit bounds, gap ordering, explanation shape, symmetry, mood alignment.
 - `tests/itinerary.test.js` (19): slot filling, domain correctness, zero budget sessions, upgrades, downgrades, blend weights.
@@ -118,7 +118,7 @@ All 40 catalog entries, all 8 neighbor archetypes, and the default profile are i
 - `tests/lab-ui.test.js` (70): lab section structure, control ids, table and chart markup, style hooks, the app wiring (dynamic import, hash restore, memoized comparator, cached digest record, marker events, archetype loading) and hygiene on the new surface.
 - `tests/batch6-hardening.test.mjs` (1): hidden Unicode and whitespace CSV formula-prefix regression coverage.
 
-Current run: 435 tests, all passing. No network access is used at any point.
+Current run: 436 tests, all passing. No network access is used at any point.
 
 ## Project structure
 

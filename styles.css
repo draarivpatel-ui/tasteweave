@@ -1735,3 +1735,25 @@ html.js .reveal.in {
     text-decoration: none;
   }
 }
+
+@media print {
+  .log-list,
+  .lab-table-scroll,
+  .lab-chart {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .lab-table,
+  .lab-chart svg {
+    min-width: 0 !important;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    display: none !important;
+  }
+
+  table { width: 100% !important; font-size: 8.5pt; }
+  th, td { overflow-wrap: anywhere; padding: 3px 5px !important; }
+}
