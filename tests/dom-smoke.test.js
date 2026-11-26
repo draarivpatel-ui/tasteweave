@@ -127,6 +127,8 @@ test('DOM Smoke 11: styles.css enforces overflow-x: clip, focus-visible outline,
   assert.match(stylesCss, /overflow-x:\s*clip/);
   assert.match(stylesCss, /:focus-visible\s*\{[\s\S]*?outline:/);
   assert.match(stylesCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(stylesCss, /@media\s*print\s*\{[\s\S]*?body\s*\{[\s\S]*?background:\s*#ffffff/);
+  assert.match(stylesCss, /@media\s*print\s*\{[\s\S]*?button,[\s\S]*?display:\s*none\s*!important/);
   assert.match(stylesCss, /font-variant-numeric:\s*tabular-nums/);
   assert.ok(!/scroll-behavior:\s*\x73\x6d\x6f\x6f\x74\x68/i.test(stylesCss), 'page scrolling stays instant for recorders and reduced motion');
 });

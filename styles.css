@@ -1668,3 +1668,70 @@ html.js .reveal.in {
     min-width: 480px;
   }
 }
+
+@media print {
+  @page { margin: 14mm; }
+
+  :root {
+    --ground: #ffffff;
+    --ground-2: #ffffff;
+    --ground-3: #ffffff;
+    --ink: #111111;
+    --ink-soft: #252525;
+    --ink-mute: #444444;
+    --line: #999999;
+    --line-strong: #555555;
+    --line-soft: #cccccc;
+  }
+
+  body {
+    background: #ffffff;
+    color: #111111;
+    font-size: 12px;
+  }
+
+  .topbar,
+  .skip-link,
+  .hero-actions,
+  .master-threads,
+  .filter-bar,
+  .planner-controls,
+  .lab-actions,
+  .lab-load,
+  .btn,
+  button,
+  input {
+    display: none !important;
+  }
+
+  main,
+  .hero,
+  .section,
+  .hero-grid,
+  .section-inner {
+    display: block;
+    padding: 0;
+    margin: 0;
+    max-width: none;
+  }
+
+  .section {
+    margin-top: 8mm;
+    break-inside: avoid;
+  }
+
+  .card,
+  .loom-panel,
+  .signature-plate,
+  .lab-body {
+    border-color: #999999;
+    box-shadow: none;
+    background: #ffffff;
+    color: #111111;
+  }
+
+  a {
+    color: #111111;
+    text-decoration: none;
+  }
+}
