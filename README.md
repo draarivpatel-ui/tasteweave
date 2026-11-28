@@ -41,7 +41,7 @@ Run the tests with Node 18 or newer:
 npm test
 ```
 
-That runs `node --test tests/`, which uses the built in runner. There is nothing to install.
+That runs bare `node --test`, which uses the built in runner and test-file discovery. There is nothing to install.
 
 ## How the scoring works
 
