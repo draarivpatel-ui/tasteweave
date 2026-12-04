@@ -53,7 +53,7 @@ test('DOM Smoke 04: OpenGraph and Twitter meta tags are complete', () => {
   assert.match(indexHtml, /property="og:description"\s+content="[^"]+"/);
   assert.match(indexHtml, /property="og:type"\s+content="website"/);
   assert.match(indexHtml, /property="og:url"\s+content="https:\/\/[^"]+"/);
-  assert.match(indexHtml, /name="twitter:card"\s+content="summary"/);
+  assert.match(indexHtml, /name="twitter:card"\s+content="summary_large_image"/);
 });
 
 test('DOM Smoke 05: inline SVG favicon and theme-color exist in <head>', () => {
