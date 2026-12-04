@@ -875,6 +875,96 @@ function runPlanner(event) {
   $('#planSummary').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
 }
 
+/* One-click judge demo: load a contrasting archetype, budget and mood tilt,
+ * run the exact planner for real, then verify the canonical digest in place. */
+
+const JUDGE_DEMO = {
+  archetype: 'night-market-walker',
+  budget: 40,
+  moods: { energize: 12, unwind: 8, focus: 72, wander: 34 },
+};
+
+function judgeLabModule() {
+  if (frontierLab) return Promise.resolve(frontierLab);
+  return import('./js/engine/frontier-lab.js').then((module) => {
+    if (!frontierLab) frontierLab = module;
+    return module;
+  });
+}
+
+function prepareJudgeDemoSession() {
+  const archetype = NEIGHBORS.find((neighbor) => neighbor.id === JUDGE_DEMO.archetype);
+  if (!archetype || !isValidProfile(archetype.profile)) throw new Error('demo archetype unavailable');
+  state.profile = JSON.parse(JSON.stringify(archetype.profile));
+  state.moods = { ...JUDGE_DEMO.moods };
+  state.budget = JUDGE_DEMO.budget;
+  state.strategy = 'optimal';
+  $('#budgetRange').value = String(state.budget);
+  $('#budgetOutput').textContent = `$${state.budget}`;
+  for (const mood of MOODS) {
+    $(`#mood-${mood.id}`).value = String(state.moods[mood.id]);
+    $(`#mood-${mood.id}-out`).textContent = String(state.moods[mood.id]);
+  }
+  const radio = document.querySelector('input[name="plan-strategy"][value="optimal"]');
+  if (radio) radio.checked = true;
+  saveProfile();
+  syncAllControls();
+}
+
+function renderJudgeDemoCard(result, brief, digest, verification) {
+  const allocation = SLOTS.map((slot) => {
+    const pick = result.picks[slot.id];
+    return `${slot.verb} $${pick ? pick.cost : 0}`;
+  }).join(', ');
+  const intact = verification.ok && result.totalCost <= result.budget && result.filledSlots === SLOTS.length;
+  $('#judgeDemoAllocation').textContent = allocation;
+  $('#judgeDemoCost').textContent = `$${result.totalCost} of $${result.budget}, mean fit ${brief.plan.meanFit}, $${result.headroom} headroom`;
+  $('#judgeDemoDigest').textContent = `sha256 ${digest}`;
+  $('#judgeDemoVerdict').textContent = intact
+    ? `Verdict: proof passed. The exact optimum filled ${result.filledSlots} slots inside budget and the canonical brief verified intact.`
+    : 'Verdict: proof needs review. The planner or digest check did not hold.';
+  $('#judgeDemoProof').textContent =
+    `${brief.compare.plansScored} complete plans scored. Slot shares mean fit ${brief.compare.greedyMeanFit} for $${brief.compare.greedyCost}; exact optimum mean fit ${brief.compare.exactMeanFit} for $${brief.compare.exactCost}; regret gap ${brief.compare.regret} points.`;
+  $('#judgeDemoCard').hidden = false;
+}
+
+async function runJudgeDemo() {
+  const button = $('#judgeDemoButton');
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  $('#judgeDemoStatus').textContent = 'Loading the contrasting Night Market Walker session and running the exact planner.';
+  try {
+    const lab = await judgeLabModule();
+    prepareJudgeDemoSession();
+    const args = { profile: state.profile, moods: state.moods, budget: state.budget, catalog: CATALOG };
+    const result = optimizeItinerary(args);
+    renderPicks(result);
+    renderLog(result.trace);
+    $('#plannerStatus').textContent =
+      `Judge demo exact optimizer finished: ${result.filledSlots} picks, $${result.totalCost} of $${result.budget} spent, $${result.headroom} left.`;
+    renderFrontier();
+    scheduleRefresh();
+    const brief = lab.buildBrief({
+      profile: state.profile,
+      moods: state.moods,
+      budget: state.budget,
+      strategy: state.strategy,
+      catalog: CATALOG,
+    });
+    const digest = lab.briefDigest(brief);
+    const verification = lab.verifyBrief(lab.renderJsonBrief(brief, digest));
+    renderJudgeDemoCard(result, brief, digest, verification);
+    $('#judgeDemoStatus').textContent = verification.ok
+      ? 'Demo proof complete. The live allocation, planner trace, frontier, and digest now reflect the same deterministic session.'
+      : 'Demo completed, but digest verification failed. Inspect the proof card before trusting the result.';
+    button.textContent = 'Run 30s Judge Demo Again';
+  } catch {
+    $('#judgeDemoStatus').textContent = 'The judge demo could not complete because the audit module or demo archetype failed to load.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 /* Optimality and Regret Lab. The engine module is loaded dynamically so the
  * whole section stays hidden if its file ever fails to arrive. */
 
@@ -1268,6 +1358,7 @@ function wire() {
   });
 
   $('#plannerForm').addEventListener('submit', runPlanner);
+  $('#judgeDemoButton').addEventListener('click', runJudgeDemo);
 
   let resizeQueued = false;
   window.addEventListener('resize', () => {

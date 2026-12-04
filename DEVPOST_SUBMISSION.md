@@ -13,7 +13,7 @@ TasteWeave turns twenty taste sliders into explained cultural matches, a budgete
 
 | Time | Judge action | What to point out |
 | --- | --- | --- |
-| 0:00-0:08 | Open the live demo and press `Scatter the Sliders`. | Twenty taste sliders move at once, the woven hero canvas redraws, and the signature summary changes. Everything is running in the browser. |
+| 0:00-0:08 | Open the live demo and press `Run 30s Judge Demo` above the fold. | The Night Market Walker session loads, the exact planner allocates the $40 budget, and a live verdict card shows cost, fit, and SHA-256 integrity proof before any scrolling. |
 | 0:08-0:20 | In `The Discovery Catalog`, choose the `Food` filter, then return to `Everything`. | Every card shows fit with exact attribute gaps. The `Synthetic catalog, 40 invented entries` and `Synthetic archetypes, not real people` badges make the data boundary explicit. |
 | 0:20-0:38 | In `The Afternoon Planner`, set `Budget for the session` to `$40`, raise `Focus`, choose `Exact optimum`, then press `Plan My Afternoon`. | The Agent Ledger narrates read, mood, budget, search, select, review, and done. The plan cards and the `Taste and Cost Frontier` update without a network call. |
 | 0:38-0:50 | Press `O` to switch back to `Slot shares`, then press `P` to plan again. | The same state now produces the slot-share answer. Compare both markers on the frontier and the cost and fit summary. |
@@ -36,6 +36,7 @@ TasteWeave lets a user rate twenty attributes across music, film, food, books, a
 - Plots all 4096 complete plans on a cost and fit frontier.
 - Audits the two strategies in a regret lab with digest-stamped JSON, CSV, and Markdown briefs.
 - Encodes the complete planner state in a strict `#tw=` share hash.
+- Adds a one-click judge demo above the fold that loads a contrasting budget and mood session, runs the deterministic exact planner, and verifies the canonical plan digest live.
 
 ## How we built it
 

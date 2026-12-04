@@ -34,7 +34,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <noscript><p role="status" style="margin:0;padding:12px 20px;background:#E5A83B;color:#17120D;font-weight:700;text-align:center;">TasteWeave scores its taste graph and renders the loom canvas in JavaScript. Turn on JavaScript to use the studio and planner.</p></noscript>
+  <noscript><p role="status" class="noscript-note">TasteWeave scores its taste graph and renders the loom canvas in JavaScript. Turn on JavaScript to use the studio and planner.</p></noscript>
 
   <header class="topbar">
     <div class="topbar-inner">
@@ -62,6 +62,33 @@
       <div class="hero-grid">
         <div class="hero-copy">
           <h1 id="hero-title">Pull a Thread, Watch Your Taste Answer</h1>
+          <p class="problem-frame">Black-box recommendations rarely show what the budget bought or prove that the finished plan stayed intact.</p>
+          <div class="judge-demo" aria-labelledby="judgeDemoTitle">
+            <div class="judge-demo-head">
+              <h2 id="judgeDemoTitle">Judge proof in one click</h2>
+              <button type="button" class="btn btn-solid" id="judgeDemoButton">Run 30s Judge Demo</button>
+            </div>
+            <p id="judgeDemoStatus" class="judge-demo-status" role="status" aria-live="polite">The demo loads the Night Market Walker at a $40 budget with Focus 72 and Wander 34, then verifies the exact plan.</p>
+            <div id="judgeDemoCard" class="judge-demo-card" aria-live="polite" hidden>
+              <p class="judge-demo-card-title">Live proof verdict</p>
+              <div class="judge-proof-grid">
+                <div class="judge-proof-cell">
+                  <span class="judge-proof-label">Exact allocation</span>
+                  <strong id="judgeDemoAllocation">pending</strong>
+                </div>
+                <div class="judge-proof-cell">
+                  <span class="judge-proof-label">Cost and fit</span>
+                  <strong id="judgeDemoCost">pending</strong>
+                </div>
+                <div class="judge-proof-cell judge-proof-wide">
+                  <span class="judge-proof-label">Integrity proof</span>
+                  <code id="judgeDemoDigest">pending</code>
+                </div>
+              </div>
+              <p id="judgeDemoVerdict" class="judge-demo-verdict"></p>
+              <p id="judgeDemoProof" class="judge-demo-proof"></p>
+            </div>
+          </div>
           <div class="hero-actions">
             <a class="btn btn-solid" href="#profile">Open the Studio</a>
             <a class="btn btn-ghost" href="#discover">Browse the Catalog</a>
