@@ -2,6 +2,9 @@
 
 A taste graph planner, built for the Qloo Agentic Hackathon by Aariv Patel.
 
+**Live demo:** https://draarivpatel-ui.github.io/tasteweave/
+**Devpost submission draft:** [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md)
+
 Rate twenty attribute sliders across music, film, food, books, and places. TasteWeave turns that profile into four things, computed in the open over a labeled synthetic dataset:
 
 1. A discovery feed of catalog matches and taste neighbor archetypes, where every card shows the attribute gaps behind its score.
